@@ -1,0 +1,2 @@
+// To sign the app, make Local.xcconfig beside this file, holding: DEVELOPMENT_TEAM = your team ID
+#include? "Local.xcconfig"

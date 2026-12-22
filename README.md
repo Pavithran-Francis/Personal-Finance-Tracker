@@ -95,10 +95,11 @@ overspending and one to choose a category as each payment arrives. It is new and
 tested on a real phone. It needs iOS 26 or newer.
 
 1. Add your Apple account in Xcode, under Settings > Accounts.
-2. Open `ios/PersonalFinance.xcodeproj`, choose the PersonalFinance target, and pick your team
-   under Signing & Capabilities.
-3. Connect your iPhone, turn on Developer Mode on it, choose it in Xcode and press Run. With a
-   free Apple account the app has to be installed again every 7 days.
+2. Make a file called `ios/Local.xcconfig` holding `DEVELOPMENT_TEAM = ` and your team ID. Git
+   ignores this file.
+3. Connect your iPhone, turn on Developer Mode on it, and run `./ios/install.sh`. With a free
+   Apple account the app stops opening after 7 days. Run the same command again to renew it.
+   Your data stays on the phone, as long as you don't delete the app.
 4. In the app, open Settings and follow the steps under Automatic updates. iPhone apps can't
    read Messages, so an automation in Shortcuts passes each BOC text to the app.
 

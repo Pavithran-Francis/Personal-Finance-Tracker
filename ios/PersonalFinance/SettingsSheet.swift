@@ -10,12 +10,14 @@ struct SettingsSheet: View {
     @State private var isImporting = false
     @State private var copy: URL?
 
+    // As in Shortcuts on iOS 27
     private let steps = [
-        "Open Shortcuts, go to Automation and add a new one.",
-        "Choose Message. Under Message Contains, enter: banking with BOC",
-        "Choose Run Immediately, then Next.",
-        "Create a new shortcut and add the action Add Bank Text from Personal Finance.",
-        "Check that its Message is set to Shortcut Input, then save.",
+        "Open Shortcuts, go to Automation and tap +. Then tap Edit.",
+        "Tap Automation, then Message.",
+        "Tap Sender and change it to Message. After contains, enter: banking with BOC",
+        "Search for the action Add Bank Text and add it.",
+        "Tap the action's Message, then Select Variable, and choose the Message below the first box.",
+        "Tap that Message again and choose Content.",
     ]
 
     var body: some View {
