@@ -1,0 +1,14 @@
+# Your own financial data - never commit this
+PFT Transactions*.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store

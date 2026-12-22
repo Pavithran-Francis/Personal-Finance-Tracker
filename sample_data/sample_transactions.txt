@@ -1,0 +1,62 @@
+950.00, Rent, 2026-07-01, expense
+60.00, Transportation, 2026-07-03, expense
+112.40, Groceries, 2026-07-06, expense
+30.00, Health, 2026-07-08, expense
+96.30, Utilities, 2026-07-10, expense
+42.50, Eating Out, 2026-07-12, expense
+25.00, Entertainment, 2026-07-16, expense
+87.15, Groceries, 2026-07-19, expense
+2100.00, Salary, 2026-07-25, income
+950.00, Rent, 2026-08-01, expense
+60.00, Transportation, 2026-08-03, expense
+98.75, Groceries, 2026-08-06, expense
+101.75, Utilities, 2026-08-10, expense
+58.90, Eating Out, 2026-08-12, expense
+180.00, Freelance, 2026-08-14, income
+48.50, Entertainment, 2026-08-16, expense
+102.50, Groceries, 2026-08-19, expense
+85.40, Clothing, 2026-08-21, expense
+2100.00, Salary, 2026-08-25, income
+950.00, Rent, 2026-09-01, expense
+60.00, Transportation, 2026-09-03, expense
+121.30, Groceries, 2026-09-06, expense
+45.50, Health, 2026-09-08, expense
+88.40, Utilities, 2026-09-10, expense
+68.25, Books, 2026-09-11, expense
+36.75, Eating Out, 2026-09-12, expense
+15.99, Entertainment, 2026-09-16, expense
+94.80, Groceries, 2026-09-19, expense
+50.00, Gift, 2026-09-20, income
+2100.00, Salary, 2026-09-25, income
+950.00, Rent, 2026-10-01, expense
+65.00, Transportation, 2026-10-03, expense
+105.60, Groceries, 2026-10-06, expense
+92.10, Utilities, 2026-10-10, expense
+22.99, Books, 2026-10-11, expense
+64.20, Eating Out, 2026-10-12, expense
+320.00, Freelance, 2026-10-14, income
+32.00, Entertainment, 2026-10-16, expense
+110.25, Groceries, 2026-10-19, expense
+120.75, Clothing, 2026-10-21, expense
+2150.00, Salary, 2026-10-25, income
+950.00, Rent, 2026-11-01, expense
+65.00, Transportation, 2026-11-03, expense
+118.95, Groceries, 2026-11-06, expense
+75.00, Health, 2026-11-08, expense
+109.65, Utilities, 2026-11-10, expense
+47.80, Eating Out, 2026-11-12, expense
+150.00, Freelance, 2026-11-14, income
+27.50, Entertainment, 2026-11-16, expense
+91.70, Groceries, 2026-11-19, expense
+2150.00, Salary, 2026-11-25, income
+950.00, Rent, 2026-12-01, expense
+65.00, Transportation, 2026-12-03, expense
+134.20, Groceries, 2026-12-06, expense
+118.20, Utilities, 2026-12-10, expense
+18.50, Books, 2026-12-11, expense
+82.30, Eating Out, 2026-12-12, expense
+240.00, Freelance, 2026-12-14, income
+55.00, Entertainment, 2026-12-16, expense
+126.45, Groceries, 2026-12-19, expense
+100.00, Gift, 2026-12-20, income
+64.99, Clothing, 2026-12-21, expense
