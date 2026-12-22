@@ -29,7 +29,7 @@ public struct BankText: Hashable, Sendable {
                 let line = line.trimmingCharacters(in: .whitespaces)
                 if let found = timestamp(line, now: now, calendar: calendar) {
                     date = found
-                } else if line.contains(/\bRs\b|A\/C/.ignoresCase()) {
+                } else if line.contains(/\bRs\b|A\/C/.ignoresCase()), !line.contains(/\bOTP\b/.ignoresCase()) {
                     result.unread.append(line)
                 }
             }
@@ -69,31 +69,43 @@ public struct BankText: Hashable, Sendable {
         return links(reversed) > links(texts) ? reversed : texts
     }
 
-    /// Understands the headings Messages uses: "Today 5:18 PM", "Yesterday 2:31 PM", "Sunday 11:00 PM".
+    /// Understands the headings Messages uses: "Today 5:18 PM", "Sunday 11:00 PM" and
+    /// "Mon, 14 Dec at 5:40 PM".
     static func timestamp(_ line: String, now: Date, calendar: Calendar) -> Date? {
         guard let match = line.wholeMatch(
-            of: /([A-Za-z]+),?\s+(?:at\s+)?(\d{1,2})[:.](\d{2})\s*([AP]M)?/.ignoresCase()),
-              var hour = Int(match.2), let minute = Int(match.3) else { return nil }
-        if let half = match.4?.lowercased() {
+            of: /(?<day>.+?),?\s+(?:at\s+)?(?<hour>\d{1,2})[:.](?<minute>\d{2})\s*(?<half>[AP]M)?/.ignoresCase()),
+              var hour = Int(match.hour), let minute = Int(match.minute),
+              let day = day(match.day.lowercased(), now: now, calendar: calendar) else { return nil }
+        if let half = match.half?.lowercased() {
             guard (1...12).contains(hour) else { return nil }
             hour = hour % 12 + (half == "pm" ? 12 : 0)
         }
-        let today = calendar.startOfDay(for: now)
-        let name = match.1.lowercased()
-        let days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
-        let ago: Int
-        if name == "today" {
-            ago = 0
-        } else if name == "yesterday" {
-            ago = 1
-        } else if let day = days.firstIndex(of: name) {
-            let difference = (calendar.component(.weekday, from: today) - 1 - day + 7) % 7
-            ago = difference == 0 ? 7 : difference
-        } else {
-            return nil
-        }
-        guard let day = calendar.date(byAdding: .day, value: -ago, to: today) else { return nil }
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)
+    }
+
+    private static func day(_ name: String, now: Date, calendar: Calendar) -> Date? {
+        let today = calendar.startOfDay(for: now)
+        func ago(_ days: Int) -> Date? { calendar.date(byAdding: .day, value: -days, to: today) }
+        if name == "today" { return today }
+        if name == "yesterday" { return ago(1) }
+        let days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        if let day = days.firstIndex(of: name) {
+            let difference = (calendar.component(.weekday, from: today) - 1 - day + 7) % 7
+            return ago(difference == 0 ? 7 : difference)
+        }
+        let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        guard let match = name.wholeMatch(of: /(?:[a-z]+,?\s+)?(\d{1,2})\s+([a-z]{3})[a-z]*(?:,?\s+(\d{4}))?/),
+              let number = Int(match.1), let month = months.firstIndex(of: String(match.2)) else { return nil }
+        func date(in year: Int) -> Date? {
+            let parts = DateComponents(year: year, month: month + 1, day: number)
+            guard let date = calendar.date(from: parts),
+                  calendar.component(.day, from: date) == number else { return nil }
+            return date
+        }
+        if let year = match.3 { return date(in: Int(year)!) }
+        // Without a year, it is the most recent one that isn't in the future
+        let year = calendar.component(.year, from: now)
+        return (0...4).lazy.compactMap { date(in: year - $0) }.first { $0 <= now }
     }
 }
 
@@ -109,6 +121,7 @@ extension Book {
 
     /// Adds messages, oldest first, creating the account the first time it is seen.
     public mutating func add(_ texts: [BankText], defaultDate: Date = .now) {
+        var added = Set<UUID>()
         for text in texts {
             let account: Account
             if let known = accounts.first(where: { $0.ending == text.accountEnding }) {
@@ -124,6 +137,32 @@ extension Book {
                                 bankLabel: text.label, balanceAfter: text.balance)
             t.categoryID = suggestedCategory(for: t)?.id
             add(t)
+            added.insert(t.id)
         }
+        markRefunds(shownBy: added)
+    }
+
+    /// Adds messages read straight from the Messages app and remembers how far it got.
+    /// Returns how many transactions were new.
+    @discardableResult
+    public mutating func sync(_ messages: [(row: Int, date: Date, text: String)]) -> (added: Int, unread: [String]) {
+        var new: [BankText] = [], unread: [String] = []
+        for message in messages.sorted(by: { ($0.date, $0.row) < ($1.date, $1.row) }) {
+            let result = BankText.read(message.text)
+            unread += result.unread
+            for var text in result.texts {
+                text.date = message.date
+                // A failed payment tried again gives the same amount and balance. One is enough.
+                let isRepeat = new.contains { other in
+                    var other = other
+                    other.date = text.date
+                    return other == text
+                }
+                if !contains(text) && !isRepeat { new.append(text) }
+            }
+        }
+        add(new)
+        lastMessageRow = messages.map(\.row).max().map { max($0, lastMessageRow ?? 0) } ?? lastMessageRow
+        return (new.count, unread)
     }
 }

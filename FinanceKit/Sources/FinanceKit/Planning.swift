@@ -29,7 +29,7 @@ public struct Planner: Sendable {
 
     public func spending(in interval: DateInterval) -> [Transaction] {
         book.transactions.filter {
-            $0.direction == .out && !book.isTransfer($0)
+            $0.direction == .out && !book.isTransfer($0) && !$0.isRefunded
                 && $0.date >= interval.start && $0.date < interval.end
         }
     }
@@ -90,7 +90,7 @@ public struct Planner: Sendable {
         var unpaid: [Due] = []
         for item in due {
             let match = book.transactions.filter {
-                !paid.contains($0.id) && $0.direction == item.item.direction && $0.date <= now
+                !paid.contains($0.id) && !$0.isRefunded && $0.direction == item.item.direction && $0.date <= now
                     && ($0.categoryID == nil || item.item.categoryID == nil
                         || $0.categoryID == item.item.categoryID)
                     && abs($0.amount - item.item.amount) * 100 <= item.item.amount * 15

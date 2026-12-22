@@ -27,7 +27,7 @@ enum Page: String, CaseIterable, Identifiable {
 }
 
 enum Sheet: Identifiable {
-    case bankTexts, transaction(Transaction?), recurring(Recurring?), account(Account)
+    case bankTexts, transaction(Transaction?), recurring(Recurring?), account(Account), messages
 
     var id: String {
         switch self {
@@ -35,6 +35,7 @@ enum Sheet: Identifiable {
         case .transaction(let t): "transaction \(t?.id.uuidString ?? "")"
         case .recurring(let r): "recurring \(r?.id.uuidString ?? "")"
         case .account(let a): "account \(a.id)"
+        case .messages: "messages"
         }
     }
 }
@@ -50,6 +51,14 @@ final class AppModel {
     /// Limits the transactions page to those without a category.
     var onlyUncategorised = false
     @ObservationIgnored weak var undoManager: UndoManager?
+
+    enum SyncState: Equatable { case off, waiting, needsAccess, updated(Date), failed(String) }
+    private(set) var sync = SyncState.off
+    /// Texts from BOC that mention money but have a format the app doesn't know.
+    var unknownTexts: [String] = []
+    /// After choosing a category: others just like it that could have the same one.
+    var similar: (category: Category, transactions: [Transaction])?
+    private let reader: MessagesReader
     private let file: BookFile
     /// Set when the data could not be opened, so that it is never overwritten.
     private var isReadOnly = false
@@ -60,8 +69,9 @@ final class AppModel {
             ?? URL.applicationSupportDirectory.appending(path: "Personal Finance/book.json")
     }
 
-    init(url: URL = AppModel.defaultURL) {
+    init(url: URL = AppModel.defaultURL, reader: MessagesReader = MessagesReader()) {
         file = BookFile(url: url)
+        self.reader = reader
         do {
             let loaded = try file.load()
             book = loaded.book
@@ -95,10 +105,69 @@ final class AppModel {
         }
         let old = book
         book = new
+        similar = nil
         undoManager?.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { model.replace(with: old, name: name) }
+            MainActor.assumeIsolated { model.undo(to: old, from: new, name: name) }
         }
         undoManager?.setActionName(name)
+    }
+
+    /// Texts may have arrived since the change, so they are carried over to the restored copy.
+    private func undo(to old: Book, from changed: Book, name: String) {
+        var restored = old
+        let known = Set(changed.transactions.map(\.id))
+        restored.transactions += book.transactions.filter { !known.contains($0.id) }
+        for account in book.accounts where !changed.accounts.contains(where: { $0.id == account.id }) {
+            restored.accounts.append(account)
+        }
+        restored.lastMessageRow = book.lastMessageRow
+        replace(with: restored, name: name)
+    }
+
+    // MARK: Messages
+
+    /// Kept in preferences rather than the book, since it is about this Mac.
+    static let syncKey = "readsMessages"
+
+    func startSync() {
+        UserDefaults.standard.set(true, forKey: Self.syncKey)
+        sync = .waiting
+        updateFromMessages()
+    }
+
+    func stopSync() {
+        UserDefaults.standard.set(false, forKey: Self.syncKey)
+        sync = .off
+    }
+
+    /// Checks for new texts every few seconds for as long as the app is open.
+    func keepUpdated() async {
+        guard UserDefaults.standard.bool(forKey: Self.syncKey) else { return }
+        if sync == .off { sync = .waiting }
+        while !Task.isCancelled && sync != .off {
+            updateFromMessages()
+            try? await Task.sleep(for: .seconds(10))
+        }
+    }
+
+    func updateFromMessages() {
+        guard !isReadOnly else { return }
+        do {
+            let messages = try reader.messages(after: book.lastMessageRow ?? 0)
+            if !messages.isEmpty {
+                var new = book
+                let result = new.sync(messages)
+                // Saved without an undo step: undoing would only skip these texts for good
+                try file.save(new)
+                book = new
+                unknownTexts += result.unread
+            }
+            sync = .updated(.now)
+        } catch MessagesReader.Failure.noAccess {
+            sync = .needsAccess
+        } catch {
+            sync = .failed(error.localizedDescription)
+        }
     }
 
     func importFile(_ result: Result<URL, Error>) {
@@ -131,5 +200,18 @@ final class AppModel {
             t.categoryID = category?.id
             book.update(t)
         }
+        let others = book.uncategorisedLike(transaction)
+        similar = category.flatMap { others.isEmpty ? nil : ($0, others) }
+    }
+
+    func applyToSimilar() {
+        guard let similar else { return }
+        change("Change Categories") { book in
+            for var t in similar.transactions {
+                t.categoryID = similar.category.id
+                book.update(t)
+            }
+        }
+        self.similar = nil
     }
 }

@@ -67,6 +67,30 @@ Yesterday 5:18 PM
         #expect(BankText.read(backwards).texts.map(\.amount) == [100_000, 25_050, 50_000])
     }
 
+    @Test(arguments: ["POS/ATM Transaction", "CEFT Transfer Debit", "Online Transfer Debit", "Transfer Debit",
+                      "Transfer Credit", "Online Transfer Credit", "Transfer Credit S/A", "No Book Deposit S/A"])
+    func everyLabelSeenSoFar(label: String) {
+        let way = label.contains("Credit") || label.contains("Deposit") ? "To" : "From"
+        let texts = BankText.read(text(label, "10.00", way, "90.00")).texts
+        #expect(texts.map(\.label) == [label])
+        #expect(texts.map(\.direction) == [way == "To" ? .in : .out])
+    }
+
+    @Test func olderDateHeadings() {
+        func date(_ line: String) -> Date? { BankText.timestamp(line, now: now, calendar: calendar) }
+        #expect(date("Mon, 1 Jun at 5:40 PM") == at(2026, 6, 1, 17, 40))
+        #expect(date("Thu, 25 Dec at 12:05 AM") == at(2025, 12, 25, 0, 5))  // last year
+        #expect(date("3 Feb 2024 at 09:30") == at(2024, 2, 3, 9, 30))
+        #expect(date("Mon, 31 Feb at 5:40 PM") == nil)
+        #expect(date("Balance at 5:40 PM") == nil)
+    }
+
+    @Test func noticesAreIgnored() {
+        let notice = "Dear Customer, a service will be discontinued from 01.02.2027. Please use other channels."
+        let result = BankText.read(notice + "\nYour OTP for Rs 50.00 is 1234\n" + messages)
+        #expect(result.unread.isEmpty && result.texts.count == 3)
+    }
+
     @Test func reportsWhatItCannotRead() {
         let result = BankText.read("Your OTP is 1234\nCheque deposit of Rs 500 pending\n" + messages)
         #expect(result.unread == ["Cheque deposit of Rs 500 pending"])
@@ -97,7 +121,43 @@ Yesterday 5:18 PM
         book.fill(book.gaps()[0])
         #expect(book.gaps().isEmpty)
         #expect(book.totalBalance(at: now) == 884_950)
-        #expect(book.needsCategory().contains { $0.amount == 30_000 && $0.direction == .out })
+        #expect(book.needsCategory(now: now).contains { $0.amount == 30_000 && $0.direction == .out })
+    }
+
+    @Test func failedPaymentsAreNotSpending() {
+        // Two attempts fail and are returned without a text. The third goes through.
+        var book = Book()
+        book.add(BankText.read([text("POS/ATM Transaction", "10.00", "From", "1000.00"),
+                                text("POS/ATM Transaction", "90.00", "From", "910.00"),
+                                text("POS/ATM Transaction", "80.00", "From", "920.00"),
+                                text("POS/ATM Transaction", "70.00", "From", "930.00")].joined(separator: "\n")).texts,
+                 defaultDate: now)
+        #expect(book.history().map(\.isRefunded) == [false, true, true, false])
+        #expect(book.gaps().isEmpty)
+        #expect(book.totalBalance(at: now) == 93_000)
+        #expect(Planner(book: book, now: now, calendar: calendar).spentThisMonth == 8_000)
+    }
+
+    @Test func refundSeenAfterAnotherPayment() {
+        var book = Book()
+        book.add(BankText.read([text("POS/ATM Transaction", "90.00", "From", "910.00"),
+                                text("POS/ATM Transaction", "10.00", "From", "900.00"),
+                                text("POS/ATM Transaction", "20.00", "From", "970.00")].joined(separator: "\n")).texts,
+                 defaultDate: now)
+        #expect(book.history().map(\.isRefunded) == [true, false, false])
+        #expect(book.gaps().isEmpty)
+    }
+
+    @Test func syncAddsEachMessageOnce() {
+        var book = imported()
+        let old = text("Transfer Credit", "500.00", "To", "9249.50")
+        let new = text("POS/ATM Transaction", "49.50", "From", "9200.00")
+        let messages = [(row: 8, date: now, text: new), (row: 7, date: at(2026, 6, 15), text: old), (row: 9, date: now, text: new)]
+        #expect(book.sync(messages).added == 1)
+        #expect(book.lastMessageRow == 9)
+        #expect(book.totalBalance(at: now) == 920_000)
+        #expect(book.sync(messages).added == 0)
+        #expect(book.sync([]).added == 0 && book.lastMessageRow == 9)
     }
 
     @Test func suggestsFromPastChoices() {

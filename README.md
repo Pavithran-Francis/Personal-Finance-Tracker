@@ -11,8 +11,11 @@ spend. Everything stays on your Mac.
 
 ## What it does
 
-- **Reads BOC texts.** Paste one or many. Repeats are left out, and if a text is missing the
-  app notices, because the balances no longer add up.
+- **Updates itself.** Picks up new BOC texts from the Messages app while it is open, or you can
+  paste them. Repeats are left out, and if a text is missing the app notices, because the
+  balances no longer add up.
+- **Spots returned payments.** When a payment fails, BOC gives the money back without a text.
+  The app sees the balance recover and doesn't count it as spending.
 - **Safe to spend.** How much you can spend each day and still cover your bills, looking at
   every payday in the next two months.
 - **Forecast.** Your likely balance at the end of the month, with a range. It appears after a
@@ -37,9 +40,18 @@ cd Personal-Finance-Tracker
 
 This puts **Personal Finance** in the Applications folder inside your home folder. Then:
 
-1. Copy your BOC messages, click **Add bank texts** and paste them.
+1. Click **Update from Messages** and follow the steps, or click **Add bank texts** and paste
+   your messages.
 2. Add your salary, rent and other regular payments under **Bills & Income**.
 3. Set limits under **Budgets** for anything you want to keep an eye on.
+
+### Permission to read Messages
+
+macOS only lets an app read Messages if you give it **Full Disk Access**, which is a broad
+permission. The app uses it to read texts from the sender BOC and nothing else, and it can't
+change anything in Messages. The code is in `mac/Sources/PersonalFinance/MessagesReader.swift`.
+Your texts must already show up in Messages on your Mac. If you build the app again, macOS
+treats it as a new app: remove the old entry under Full Disk Access and add it again.
 
 Every change can be undone with Cmd+Z. To bring in data from the Python version, choose
 **File > Import File** and open `PFT Transactions.json`. It goes into its own account called

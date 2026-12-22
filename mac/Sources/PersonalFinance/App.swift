@@ -66,8 +66,10 @@ struct RootView: View {
             case .transaction(let transaction): TransactionSheet(editing: transaction)
             case .recurring(let item): RecurringSheet(editing: item)
             case .account(let account): AccountSheet(account: account)
+            case .messages: MessagesSheet()
             }
         }
+        .task(id: model.sync == .off) { await model.keepUpdated() }
         .fileImporter(isPresented: $model.isImporting, allowedContentTypes: [.json, .commaSeparatedText]) {
             model.importFile($0)
         }
@@ -112,6 +114,7 @@ struct Sidebar: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) { SyncStatus() }
         .navigationSplitViewColumnWidth(min: 190, ideal: 210)
     }
 }

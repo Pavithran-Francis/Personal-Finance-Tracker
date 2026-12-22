@@ -63,7 +63,10 @@ public struct Transaction: Codable, Identifiable, Hashable, Sendable {
     public var bankLabel: String?
     /// The balance the bank reported straight afterwards.
     public var balanceAfter: Int?
+    /// Set when the bank quietly gave the money back: the transaction whose balance showed it.
+    public var refundedBy: UUID?
 
+    public var isRefunded: Bool { refundedBy != nil }
     public var signed: Int { direction == .in ? amount : -amount }
 
     public init(accountID: UUID, date: Date, amount: Int, direction: Direction,
@@ -106,6 +109,8 @@ public struct Book: Codable, Equatable, Sendable {
     public var categories: [Category] = Category.defaults
     public var transactions: [Transaction] = []
     public var recurring: [Recurring] = []
+    /// The last row read from the Messages app, so each message is only considered once.
+    public var lastMessageRow: Int?
 
     public init() {}
 
@@ -159,10 +164,14 @@ public struct Book: Codable, Equatable, Sendable {
 
     /// Places where the bank's balance jumped by more than the transactions explain.
     public func gaps() -> [Gap] {
-        accounts.flatMap { account in
+        let refunds = transactions.reduce(into: [UUID: Int]()) { total, t in
+            if let id = t.refundedBy { total[id, default: 0] -= t.signed }
+        }
+        return accounts.flatMap { account in
             var running: Int?
             var found: [Gap] = []
             for t in history(of: account.id) {
+                running = running.map { $0 + (refunds[t.id] ?? 0) }
                 if let known = running, let reported = t.balanceAfter, known + t.signed != reported {
                     found.append(Gap(id: t.id, accountID: account.id, date: t.date,
                                      difference: reported - known - t.signed))
@@ -187,10 +196,37 @@ public struct Book: Codable, Equatable, Sendable {
         transactions.append(missing)
     }
 
+    /// BOC sends no text when a failed payment is returned; the next balance is just higher.
+    /// If the rise equals a recent payment, that payment is marked as refunded.
+    public mutating func markRefunds(shownBy ids: Set<UUID>) {
+        for gap in gaps() where ids.contains(gap.id) && gap.difference > 0 {
+            let history = history(of: gap.accountID)
+            guard let end = history.firstIndex(where: { $0.id == gap.id }) else { continue }
+            let recent = history[..<end].suffix(10).filter {
+                $0.direction == .out && !$0.isRefunded && gap.date.timeIntervalSince($0.date) < 14 * 86_400
+            }
+            if var payment = recent.last(where: { $0.amount == gap.difference }) {
+                payment.refundedBy = gap.id
+                update(payment)
+            }
+        }
+    }
+
     // MARK: Categories
 
-    public func needsCategory() -> [Transaction] {
-        history().reversed().filter { category($0.categoryID) == nil }
+    /// Newest first. Older ones are left alone, so a long history is not a long to-do list.
+    public func needsCategory(now: Date = .now) -> [Transaction] {
+        history().reversed().filter {
+            category($0.categoryID) == nil && !$0.isRefunded && $0.date > now.addingTimeInterval(-31 * 86_400)
+        }
+    }
+
+    /// Others of the same kind and amount that have no category, such as a daily bus fare.
+    public func uncategorisedLike(_ t: Transaction) -> [Transaction] {
+        transactions.filter {
+            $0.id != t.id && $0.amount == t.amount && $0.direction == t.direction
+                && $0.bankLabel == t.bankLabel && !$0.isRefunded && category($0.categoryID) == nil
+        }
     }
 
     /// The category you chose before for the same note, or for payments like this one.

@@ -18,9 +18,15 @@ enum Snapshots {
             model.page = page
             await save("\(folder)/\(page.rawValue).png")
         }
+        if let t = model.book.needsCategory().last, let category = model.book.categories.first {
+            model.page = .transactions
+            model.setCategory(category, for: t)
+            await save("\(folder)/similar.png")
+        }
         model.page = .home
         for (name, sheet) in [("texts", Sheet.bankTexts), ("add", .transaction(nil)),
-                              ("edit", .transaction(model.book.history().last))] {
+                              ("edit", .transaction(model.book.history().last)),
+                              ("messages", .messages)] {
             model.sheet = sheet
             await save("\(folder)/sheet-\(name).png")
             model.sheet = nil

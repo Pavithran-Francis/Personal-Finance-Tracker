@@ -37,12 +37,13 @@ struct WelcomeView: View {
                 .foregroundStyle(Theme.accent)
             VStack(spacing: 8) {
                 Text("Start with your bank texts").font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                Text("Copy your messages from BOC and paste them here. Your account, balance and transactions are filled in for you, and everything stays on this Mac.")
+                Text("The app can pick up your BOC texts from Messages on its own. Your account, balance and transactions are filled in for you, and everything stays on this Mac.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
             }
-            Button("Add bank texts") { model.sheet = .bankTexts }
+            Button("Update from Messages") { model.sheet = .messages }
                 .buttonStyle(.borderedProminent).controlSize(.extraLarge)
             HStack(spacing: 18) {
+                Button("Paste texts instead") { model.sheet = .bankTexts }
                 Button("Add one by hand") { model.sheet = .transaction(nil) }
                 Button("Import from the old app") { model.isImporting = true }
             }
@@ -195,8 +196,12 @@ struct AttentionList: View {
 
     var body: some View {
         let uncategorised = model.book.needsCategory().count
-        let gaps = model.book.gaps().count
+        let gaps = model.book.gaps().filter { $0.date > planner.now.addingTimeInterval(-31 * 86_400) }.count
         VStack(spacing: 8) {
+            if let text = model.unknownTexts.first {
+                row(symbol: "text.bubble.fill", text: "A BOC text was not understood: \(text)",
+                    action: "Dismiss") { model.unknownTexts.removeFirst() }
+            }
             ForEach(planner.budgets().filter { $0.state != .fine }) { budget in
                 row(symbol: "exclamationmark.triangle.fill",
                     text: budget.state == .over

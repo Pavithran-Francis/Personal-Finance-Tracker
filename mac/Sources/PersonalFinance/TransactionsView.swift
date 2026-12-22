@@ -7,8 +7,9 @@ struct TransactionsView: View {
 
     private var shown: [Transaction] {
         let search = search.trimmingCharacters(in: .whitespaces).lowercased()
+        let waiting = model.onlyUncategorised ? Set(model.book.needsCategory().map(\.id)) : nil
         return model.book.history().reversed().filter { t in
-            if model.onlyUncategorised && model.book.category(t.categoryID) != nil { return false }
+            if let waiting, !waiting.contains(t.id) { return false }
             guard !search.isEmpty else { return true }
             return [t.note, t.bankLabel ?? "", model.book.category(t.categoryID)?.name ?? "",
                     Money.format(t.amount)].contains { $0.lowercased().contains(search) }
@@ -55,6 +56,17 @@ struct TransactionsView: View {
             .padding(.vertical, 10).frame(maxWidth: .infinity)
             .background(.bar)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let similar = model.similar, let first = similar.transactions.first {
+                HStack(spacing: 12) {
+                    Text("Use \(similar.category.name) for \(similar.transactions.count) other \(Money.format(first.amount)) \(similar.transactions.count == 1 ? "transaction" : "transactions") too?")
+                    Spacer()
+                    Button("No") { model.similar = nil }
+                    Button("Use for all") { model.applyToSimilar() }.buttonStyle(.borderedProminent)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 12).background(.bar)
+            }
+        }
     }
 }
 
@@ -67,8 +79,8 @@ struct TransactionRow: View {
         HStack(spacing: 12) {
             Button { model.sheet = .transaction(transaction) } label: {
                 HStack(spacing: 12) {
-                    CategoryIcon(symbol: category?.symbol ?? "questionmark",
-                                 color: category == nil ? Theme.warning : Theme.accent)
+                    CategoryIcon(symbol: transaction.isRefunded ? "arrow.uturn.backward" : category?.symbol ?? "questionmark",
+                                 color: category == nil && !transaction.isRefunded ? Theme.warning : Theme.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(transaction.note.isEmpty
                              ? transaction.bankLabel ?? category?.name ?? "Transaction" : transaction.note)
@@ -83,13 +95,27 @@ struct TransactionRow: View {
             }
             .buttonStyle(.plain)
             .help("Edit")
-            CategoryMenu(selection: category, direction: transaction.direction) { model.setCategory($0, for: transaction) }
+            if transaction.isRefunded {
+                Text("Returned by the bank").foregroundStyle(.secondary)
+            } else {
+                CategoryMenu(selection: category, direction: transaction.direction) { model.setCategory($0, for: transaction) }
+            }
             AmountText(amount: transaction.amount, direction: transaction.direction)
+                .strikethrough(transaction.isRefunded)
                 .frame(width: 130, alignment: .trailing)
         }
         .padding(.vertical, 4)
         .contextMenu {
             Button("Edit…") { model.sheet = .transaction(transaction) }
+            if transaction.isRefunded {
+                Button("Count as Spending") {
+                    model.change("Count as Spending") { book in
+                        var t = transaction
+                        t.refundedBy = nil
+                        book.update(t)
+                    }
+                }
+            }
             Button("Delete", role: .destructive) { model.delete(transaction) }
         }
     }
