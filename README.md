@@ -1,14 +1,87 @@
 # Personal Finance Tracker
 
-A desktop app for recording income and expenses and seeing where the money goes.
-It is built with Python and Tkinter, with nothing extra to install, and your data
-stays in a file on your own computer.
+A Mac app that reads your Bank of Ceylon text messages and tells you what you can safely
+spend. Everything stays on your Mac.
 
-![The transactions page](docs/transactions.png)
+![Home: safe to spend, forecast and warnings](docs/mac-home.png)
 
-![The summary page](docs/summary.png)
+![Transactions, with a missing bank text spotted](docs/mac-transactions.png)
 
-## Features
+*The figures shown are made up.*
+
+## What it does
+
+- **Reads BOC texts.** Paste one or many. Repeats are left out, and if a text is missing the
+  app notices, because the balances no longer add up.
+- **Safe to spend.** How much you can spend each day and still cover your bills, looking at
+  every payday in the next two months.
+- **Forecast.** Your likely balance at the end of the month, with a range. It appears after a
+  week of transactions.
+- **Budgets.** Warns you when you are on pace to overspend, not only once you have.
+- **Bills and income.** Rent, salary and other regular payments count towards the forecast.
+- **Ask.** Questions such as "Can I afford a Rs 40,000 phone?", answered by Apple's model on
+  your Mac. The app does the sums and the model only explains them.
+
+BOC texts don't say where you spent the money, so you choose the category. The app suggests
+one when it has seen similar payments before.
+
+## Getting started
+
+You need macOS 26 or newer and Xcode 26 or newer. Ask also needs Apple Intelligence.
+
+```
+git clone https://github.com/Pavithran-Francis/Personal-Finance-Tracker.git
+cd Personal-Finance-Tracker
+./mac/build.sh --install
+```
+
+This puts **Personal Finance** in the Applications folder inside your home folder. Then:
+
+1. Copy your BOC messages, click **Add bank texts** and paste them.
+2. Add your salary, rent and other regular payments under **Bills & Income**.
+3. Set limits under **Budgets** for anything you want to keep an eye on.
+
+Every change can be undone with Cmd+Z. To bring in data from the Python version, choose
+**File > Import File** and open `PFT Transactions.json`. It goes into its own account called
+Imported.
+
+## How the forecast works
+
+Likely balance = balance now + expected income - bills due - usual daily spending.
+
+Usual daily spending is the average over up to 90 days, not counting regular bills. The range
+is meant to cover about 8 in 10 outcomes if your spending keeps varying as it has. Income that
+isn't listed under Bills & Income is not assumed. It is an estimate, not a promise.
+
+## Your data
+
+Saved in `~/Library/Application Support/Personal Finance/book.json`, only on your Mac. A
+damaged file is copied aside before anything is overwritten.
+
+## Project layout
+
+```
+FinanceKit/     Reading texts, balances, budgets and forecasts, shared with the future iPhone app
+mac/            The Mac app
+main.py, finance_tracker/, tests/, assets/, sample_data/     The earlier Python version
+```
+
+To run the tests:
+
+```
+swift test --package-path FinanceKit
+swift test --package-path mac
+```
+
+An iPhone app is planned, in its own `ios` folder.
+
+## The Python version
+
+The earlier version still works, and runs on Windows and Linux too.
+
+![The Python version](docs/transactions.png)
+
+### Features
 
 - Add, edit and delete transactions, with a confirmation before anything is deleted
 - Search as you type, filter by month or type, and sort by any column
@@ -17,7 +90,7 @@ stays in a file on your own computer.
 - Import from text or CSV files, with a reason given for any line that is skipped
 - Export everything to CSV for Excel, Numbers or Google Sheets
 
-## Getting started
+### Getting started
 
 You need Python 3.9 or newer with Tk 8.6 or newer. The installer from
 [python.org](https://www.python.org/downloads/) includes both.
@@ -40,7 +113,7 @@ To try it with example data, choose **Import file** and open
 - *"Python was installed without Tkinter"*: on Ubuntu or Debian, run
   `sudo apt install python3-tk`. With Homebrew, run `brew install python-tk`.
 
-## Shortcuts
+### Shortcuts
 
 | Key | Action |
 |---|---|
@@ -49,7 +122,7 @@ To try it with example data, choose **Import file** and open
 | Delete | Delete the selected rows |
 | Enter / Escape in the form | Save / go back |
 
-## Importing files
+### Importing files
 
 Put one transaction on each line. The four fields can be in any order, separated by
 commas, semicolons or tabs:
@@ -67,7 +140,7 @@ commas, semicolons or tabs:
 You see how many transactions were found, and which lines will be skipped, before
 anything is added. Importing the same file twice adds everything twice.
 
-## Your data
+### Your data
 
 Transactions are saved after every change in `PFT Transactions.json`, next to
 `main.py`. Git ignores this file, so you won't publish it by accident. To keep the
@@ -78,7 +151,7 @@ If the file is ever damaged, the app keeps a backup copy beside it and tells you
 **Coming from the original version?** Copy your old `PFT Transactions.json` next to
 `main.py`. The format hasn't changed.
 
-## Project layout
+### Project layout
 
 ```
 main.py                 Starts the app
@@ -105,9 +178,9 @@ python3 -m pytest
 
 I wrote the original by hand, without AI, as a first-semester coursework project: one
 1,440-line file. I later came back to it with Claude Code to fix what I had missed and
-take it further. The original is still in this repository's git history.
+take it further, first in Python and then as a Mac app. The original is still in this repository's git history.
 
-**Fixed**
+**Fixed in the Python version**
 
 - Moving a transaction to another existing category said it worked but changed nothing
 - An empty search on the Delete page selected every row, and Delete didn't ask first
@@ -117,7 +190,7 @@ take it further. The original is still in this repository's git history.
 - Editing with nothing selected caused an error
 - The app only worked when started from its own folder
 
-**Added**
+**Added in the Python version**
 
 - The new interface, filters, charts, CSV import and export, backups and tests
 

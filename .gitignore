@@ -12,3 +12,7 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+
+# Swift
+.build/
+mac/build/
