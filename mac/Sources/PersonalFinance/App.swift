@@ -21,6 +21,8 @@ struct PersonalFinanceApp: App {
                 Button("Import File…") { model.isImporting = true }.keyboardShortcut("i")
                 Button("Export CSV…") { model.isExporting = true }
                     .disabled(model.book.transactions.isEmpty)
+                Button("Save Copy for iPhone…") { model.isCopying = true }
+                    .disabled(model.book.accounts.isEmpty)
             }
         }
     }
@@ -76,6 +78,13 @@ struct RootView: View {
         .fileExporter(isPresented: $model.isExporting, item: Exchange.csv(model.book),
                       contentTypes: [.commaSeparatedText], defaultFilename: "Transactions.csv") {
             if case .failure(let error) = $0 { model.message = error.localizedDescription }
+        }
+        .background {
+            // A view can only have one exporter, so the second sits behind it
+            Color.clear.fileExporter(isPresented: $model.isCopying, item: try? BookFile.encode(model.book),
+                                     contentTypes: [.json], defaultFilename: "Personal Finance copy.json") {
+                if case .failure(let error) = $0 { model.message = error.localizedDescription }
+            }
         }
         .alert("Personal Finance", isPresented: Binding(
             get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {

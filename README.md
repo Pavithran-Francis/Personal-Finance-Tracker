@@ -73,8 +73,9 @@ damaged file is copied aside before anything is overwritten.
 ## Project layout
 
 ```
-FinanceKit/     Reading texts, balances, budgets and forecasts, shared with the future iPhone app
+FinanceKit/     Reading texts, balances, budgets and forecasts, shared by both apps
 mac/            The Mac app
+ios/            The iPhone app, which also uses two files from mac/
 main.py, finance_tracker/, tests/, assets/, sample_data/     The earlier Python version
 ```
 
@@ -85,7 +86,24 @@ swift test --package-path FinanceKit
 swift test --package-path mac
 ```
 
-An iPhone app is planned, in its own `ios` folder.
+## The iPhone app
+
+<img src="docs/iphone-home.png" width="280" alt="The iPhone home screen, with made-up figures">
+
+The same forecast, budgets and questions on iPhone, with a notification when you are
+overspending and one to choose a category as each payment arrives. It is new and still being
+tested on a real phone. It needs iOS 26 or newer.
+
+1. Add your Apple account in Xcode, under Settings > Accounts.
+2. Open `ios/PersonalFinance.xcodeproj`, choose the PersonalFinance target, and pick your team
+   under Signing & Capabilities.
+3. Connect your iPhone, turn on Developer Mode on it, choose it in Xcode and press Run. With a
+   free Apple account the app has to be installed again every 7 days.
+4. In the app, open Settings and follow the steps under Automatic updates. iPhone apps can't
+   read Messages, so an automation in Shortcuts passes each BOC text to the app.
+
+To start with your Mac's data, choose **File > Save Copy for iPhone** on the Mac, AirDrop the
+file, and open it from Settings in the iPhone app. The two don't sync after that.
 
 ## The Python version
 

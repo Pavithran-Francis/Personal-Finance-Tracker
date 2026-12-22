@@ -160,6 +160,32 @@ Yesterday 5:18 PM
         #expect(book.sync([]).added == 0 && book.lastMessageRow == 9)
     }
 
+    @Test func textsArrivingInAnyOrder() {
+        let texts = [text("POS/ATM Transaction", "10.00", "From", "990.00"),
+                     text("POS/ATM Transaction", "10.00", "From", "980.00"),
+                     text("Transfer Credit", "500.00", "To", "1480.00")]
+        for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            var book = Book()
+            for (i, n) in order.enumerated() {
+                #expect(book.receive(texts[n], at: now.addingTimeInterval(Double(i))).added.count == 1)
+            }
+            #expect(book.gaps().isEmpty, "\(order)")
+            #expect(book.totalBalance(at: now.addingTimeInterval(9)) == 148_000, "\(order)")
+            #expect(!book.transactions.contains { $0.isRefunded }, "\(order)")
+            #expect(book.receive(texts[0], at: now).added.isEmpty)
+        }
+    }
+
+    @Test func receivedTextsShowReturnedPayments() {
+        var book = Book()
+        for (i, message) in [text("POS/ATM Transaction", "90.00", "From", "910.00"),
+                             text("POS/ATM Transaction", "80.00", "From", "920.00")].enumerated() {
+            _ = book.receive(message, at: now.addingTimeInterval(Double(i) * 60))
+        }
+        #expect(book.history().map(\.isRefunded) == [true, false])
+        #expect(book.receive("Your cheque for Rs 5 is late", at: now).unread.count == 1)
+    }
+
     @Test func suggestsFromPastChoices() {
         var book = imported()
         let food = book.categories[0], id = book.accounts[0].id
@@ -311,6 +337,10 @@ Yesterday 5:18 PM
         try file.save(book)
         let loaded = try file.load()
         #expect(loaded.book == book && loaded.warning == nil)
+        var copy = book
+        copy.lastMessageRow = 5
+        let decoded = try BookFile.decode(try BookFile.encode(copy))
+        #expect(decoded == book)
     }
 
     @Test func damagedFileIsKept() throws {

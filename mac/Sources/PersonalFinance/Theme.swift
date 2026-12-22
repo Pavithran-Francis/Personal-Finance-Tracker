@@ -1,3 +1,4 @@
+// Also part of the iPhone app
 import FinanceKit
 import SwiftUI
 
@@ -15,10 +16,14 @@ enum Theme {
     static let onPanelLine = Color(hex: 0x8FE3BF)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+        #else
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return NSColor(Color(hex: isDark ? dark : light))
         })
+        #endif
     }
 }
 

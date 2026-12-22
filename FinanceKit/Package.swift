@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "FinanceKit",
-    platforms: [.macOS(.v26), .iOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v26), .macCatalyst(.v26)],
     products: [.library(name: "FinanceKit", targets: ["FinanceKit"])],
     targets: [
         .target(name: "FinanceKit"),

@@ -120,7 +120,7 @@ extension Book {
     }
 
     /// Adds messages, oldest first, creating the account the first time it is seen.
-    public mutating func add(_ texts: [BankText], defaultDate: Date = .now) {
+    public mutating func add(_ texts: [BankText], defaultDate: Date = .now, findRefunds: Bool = true) {
         var added = Set<UUID>()
         for text in texts {
             let account: Account
@@ -139,7 +139,59 @@ extension Book {
             add(t)
             added.insert(t.id)
         }
-        markRefunds(shownBy: added)
+        if findRefunds { markRefunds(shownBy: added) }
+    }
+
+    /// Adds one message as it arrives. Returns the new transactions, and lines it couldn't read.
+    ///
+    /// Several texts sent together can arrive in any order, so the last few minutes
+    /// are put in the order that the bank's balances agree with.
+    public mutating func receive(_ message: String, at date: Date = .now) -> (added: [Transaction], unread: [String]) {
+        let result = BankText.read(message, now: date)
+        var ids: [UUID] = []
+        for var text in result.texts where !contains(text) {
+            text.date = date
+            let known = Set(transactions.map(\.id))
+            add([text], findRefunds: false)
+            guard let new = transactions.last, !known.contains(new.id) else { continue }
+            ids.append(new.id)
+            sortRecent(upTo: new)
+            let later = history(of: new.accountID).drop { $0.id != new.id }.prefix(2)
+            markRefunds(shownBy: Set(later.map(\.id)))
+        }
+        return (ids.compactMap { id in transactions.first { $0.id == id } }, result.unread)
+    }
+
+    /// Puts the bank's texts from the last ten minutes in the order their balances agree with.
+    private mutating func sortRecent(upTo new: Transaction) {
+        let history = history(of: new.accountID)
+        let window = Array(history.filter {
+            $0.balanceAfter != nil && !$0.isRefunded && $0.date <= new.date
+                && new.date.timeIntervalSince($0.date) < 600
+        }.suffix(6))
+        guard window.count > 1 else { return }
+        let before = history.prefix { $0.id != window[0].id }.last { $0.balanceAfter != nil }?.balanceAfter
+
+        var best = window, fewest = Int.max
+        func search(_ chosen: [Transaction], _ left: [Transaction], _ balance: Int?, _ breaks: Int) {
+            guard breaks < fewest else { return }
+            guard !left.isEmpty else {
+                (best, fewest) = (chosen, breaks)
+                return
+            }
+            for (i, t) in left.enumerated() {
+                var rest = left
+                rest.remove(at: i)
+                let fits = balance.map { $0 + t.signed == t.balanceAfter } ?? true
+                search(chosen + [t], rest, t.balanceAfter, breaks + (fits ? 0 : 1))
+            }
+        }
+        search([], window, before, 0)  // tries the order they arrived in first, so ties keep it
+        for (place, t) in zip(window, best) {
+            var t = t
+            (t.date, t.order) = (place.date, place.order)
+            update(t)
+        }
     }
 
     /// Adds messages read straight from the Messages app and remembers how far it got.

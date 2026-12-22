@@ -48,6 +48,7 @@ final class AppModel {
     var message: String?
     var isImporting = false
     var isExporting = false
+    var isCopying = false
     /// Limits the transactions page to those without a category.
     var onlyUncategorised = false
     @ObservationIgnored weak var undoManager: UndoManager?

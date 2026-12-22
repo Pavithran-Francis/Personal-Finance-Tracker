@@ -39,12 +39,24 @@ public struct BookFile: Sendable {
         }
     }
 
-    public func save(_ book: Book) throws {
+    /// Reads a copy made on another device.
+    public static func decode(_ data: Data) throws -> Book {
+        var book = try decoder.decode(Book.self, from: data)
+        guard book.version <= Book.currentVersion else { throw Failure.newerVersion }
+        book.lastMessageRow = nil  // this is about one Mac's Messages app
+        return book
+    }
+
+    public static func encode(_ book: Book) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(book)
+    }
+
+    public func save(_ book: Book) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
-        try encoder.encode(book).write(to: url, options: .atomic)
+        try Self.encode(book).write(to: url, options: .atomic)
     }
 }

@@ -16,3 +16,5 @@ venv/
 # Swift
 .build/
 mac/build/
+xcuserdata/
+*.xcworkspace/
